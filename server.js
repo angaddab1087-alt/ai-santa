@@ -112,10 +112,9 @@ function pickB64(j) {
   return a?.base64 || j.image || j.images?.[0]?.b64_json || j.images?.[0] || j.data?.[0]?.b64_json || null;
 }
 async function genImage(prompt) {
-  const seed = Math.floor(Math.random() * 4294967295);
   const tries = [
-    [GENAI + '/v1/genai/black-forest-labs/flux.1-schnell', { prompt, width: 1024, height: 1024, seed, steps: 4 }],
-    [GENAI + '/v1/genai/stabilityai/stable-diffusion-3-medium', { prompt, cfg_scale: 5, aspect_ratio: '1:1', seed, steps: 30, negative_prompt: '' }]
+    [GENAI + '/v1/genai/black-forest-labs/flux.2-klein-4b', { prompt, width: 1024, height: 1024, steps: 4 }],
+    [GENAI + '/v1/genai/black-forest-labs/flux.1-dev', { prompt, width: 1024, height: 1024, steps: 20 }]
   ];
   let err;
   for (const [url, body] of tries) {

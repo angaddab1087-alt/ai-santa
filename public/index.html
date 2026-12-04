@@ -149,7 +149,7 @@ body.chathid #chatshow{display:grid}
 
 /* chat modes: cmin = compact corner card (latest answer only), cfull = full history on the left, chathid = hidden */
 body.cmin #chat{top:auto;bottom:14px;height:auto;max-height:52vh;width:min(520px,calc(100vw - 28px));left:14px;right:auto}
-body.cmin #chat .pres,body.cmin #wlb,body.cmin #cpy,body.cmin #exp,body.cmin #end,body.cmin .chips,body.cmin .letter .dear,body.cmin .letter .hint{display:none!important}
+body.cmin #chat .pres,body.cmin #wlb,body.cmin #cpy,body.cmin #exp,body.cmin .chips,body.cmin .letter .dear,body.cmin .letter .hint{display:none!important}
 body.cmin #msgs{flex:none;max-height:30vh;overflow-y:auto}
 body.cmin #msgs>*{display:none!important}
 body.cmin #msgs>.lastshow{display:flex!important}
@@ -576,7 +576,7 @@ function save(){try{localStorage.setItem(CFG.KEY,JSON.stringify(S.sessions))}cat
 function load(){try{S.sessions=JSON.parse(localStorage.getItem(CFG.KEY)||'[]')}catch{S.sessions=[]}S.sessions.forEach(x=>{x.opened=true;if(!x.gift&&x.messages&&x.messages.some(m=>m.role==='assistant'))x.gift=true});[...S.sessions].filter(x=>x.gift).sort((a,b)=>(a.created||0)-(b.created||0)).forEach((x,i)=>{x.slot=i});renderList();syncGifts()}
 async function send(text){
  text=text.trim();const atts=ATT.splice(0);if(!text&&atts.length)text=atts.some(a=>a.kind==='img')?'Describe this image.':'Summarize this file.';if(!text||S.busy){if(atts.length)ATT.push(...atts);return}drawAtts();S.busy=true;S.skip=false;S.failed=null;$('err').style.display='none';hideSay();
- let s=cur();if(!s){s={id:'w'+Date.now(),title:text.length>36?text.slice(0,36)+'…':text,created:Date.now(),updated:Date.now(),ended:false,opened:false,gift:false,slot:0,category:'Wish',router:'',refused:false,ci:S.sessions.length,messages:[]};S.sessions.unshift(s);S.activeId=s.id}
+ let s=cur();if(!s){s={id:'w'+Date.now(),title:text.length>36?text.slice(0,36)+'…':text,created:Date.now(),updated:Date.now(),ended:false,opened:false,gift:false,slot:0,category:'Wish',router:'',refused:false,ci:S.sessions.length,messages:[]};S.sessions.unshift(s);S.activeId=s.id;history.pushState({id:s.id},'')}
  {const um={role:'user',content:text,ts:Date.now()};if(atts.length){um.files=atts.map(a=>({name:a.name,kind:a.kind,thumb:a.thumb||null}));const dc=atts.filter(a=>a.kind==='doc');if(dc.length)um.docs=dc.map(d=>({name:d.name,text:d.text}));const im=atts.filter(a=>a.kind==='img').map(a=>a.img);if(im.length)Object.defineProperty(um,'_imgs',{value:im,enumerable:false})}s.messages.push(um)}s.updated=Date.now();paperTxt=text;paperDirty=1;$('inp').value='';$('inp').style.height='auto';save();render();
  const api=callAPI(s.messages.filter(m=>m.role!=='system')).then(d=>({ok:1,d})).catch(e=>({ok:0,e}));
  S.anim=true;if(!S.santa.present)await santaEnter();
@@ -591,12 +591,12 @@ async function send(text){
  letter.visible=true;banner(null);S.anim=false;S.skip=false;S.busy=false}
 function openGift(){const s=cur();if(!s||!s.gift||s.opened||S.busy)return;s.opened=true;save();const g=giftMap[s.id];if(g)g.userData.ot=1;
  render(true);refreshItem();if(S.santa.present){mode('talk');setTimeout(()=>{if(S.santa.mode==='talk')mode('idle')},3500)}}
-async function endChat(){const s=cur();if(!s||s.ended||S.busy)return;S.busy=true;S.skip=false;S.anim=true;
+async function endChat(){const s=cur();if(!s||s.ended||S.busy)return;S.busy=true;S.skip=false;S.anim=true;hideSay();think(false);
  S.sessions.forEach(x=>{if(!x.ended){x.messages.push({role:'system',content:'Chat ended. Santa left.',ts:Date.now()});x.ended=true;x.updated=Date.now()}});save();render();setItem(null);
  banner('Santa waves goodbye…');mode('wave');await sleep(1300);mode('idle');banner('Santa heads back out into the snow…');await santaLeave();banner(null);S.anim=false;S.skip=false;S.busy=false}
-function resume(){const s=cur();if(!s)return;s.ended=false;s.updated=Date.now();s.messages.push({role:'system',content:'Santa is back.',ts:Date.now()});save();render();syncSanta()}
-function open(id){if(S.busy)return;S.activeId=id;{const q=S.sessions.find(x=>x.id===id);if(q&&q.gift)showRow(q.slot|0)}$('wl').style.display='none';$('side').classList.add('off');render();syncSanta()}
-function newChat(){if(S.busy)return;S.activeId=null;$('wl').style.display='none';$('side').classList.add('off');paperTxt='';paperDirty=1;$('inp').value='';render();setItem(null);$('inp').focus()}
+function resume(){const s=cur();if(!s||S.busy)return;s.ended=false;s.updated=Date.now();s.messages.push({role:'system',content:'Santa is back.',ts:Date.now()});save();render();syncSanta();letter.visible=true;paperDirty=1;setTimeout(()=>$('inp').focus({preventScroll:true}),50)}
+function open(id,fromPop){if(S.busy)return;hideSay();S.activeId=id;const q=S.sessions.find(x=>x.id===id);if(q&&q.gift)showRow(q.slot|0);const lu=q&&[...q.messages].reverse().find(m=>m.role==='user');paperTxt=lu?lu.content:'';paperDirty=1;$('inp').value='';$('inp').style.height='auto';letter.visible=true;$('wl').style.display='none';$('side').classList.add('off');if(!fromPop)history.pushState({id},'');render();syncSanta()}
+function newChat(fromPop){if(S.busy)return;hideSay();S.activeId=null;$('wl').style.display='none';$('side').classList.add('off');paperTxt='';paperDirty=1;letter.visible=true;$('inp').value='';$('inp').style.height='auto';if(!fromPop)history.pushState({id:null},'');render();setItem(null);$('inp').focus({preventScroll:true})}
 
 /* ============ RENDER ============ */
 const fmt=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/`([^`]+)`/g,'<code>$1</code>');
@@ -710,7 +710,7 @@ function wire(){
  $('send').onclick=()=>(inp.value.trim()||ATT.length)?send(inp.value):toast('Write a wish on the letter first');
  document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>send(c.dataset.f));
  $('retry').onclick=()=>S.failed&&send(S.failed);
- $('newl').onclick=$('new2').onclick=newChat;$('chide').onclick=$('chatshow').onclick=()=>{document.body.classList.toggle('chathid');if(!document.body.classList.contains('chathid'))setTimeout(()=>$('inp').focus(),350);if(ren)layout()};$('cmode').onclick=()=>{const b=document.body,full=b.classList.contains('cfull');b.classList.toggle('cfull',!full);b.classList.toggle('cmin',full);$('cmode').title=full?'Expand chat history':'Shrink to card';if(ren)layout();const m=$('msgs');setTimeout(()=>{m.scrollTop=m.scrollHeight},50)};
+ $('newl').onclick=$('new2').onclick=()=>newChat();$('chide').onclick=$('chatshow').onclick=()=>{document.body.classList.toggle('chathid');if(!document.body.classList.contains('chathid'))setTimeout(()=>$('inp').focus(),350);if(ren)layout()};$('cmode').onclick=()=>{const b=document.body,full=b.classList.contains('cfull');b.classList.toggle('cfull',!full);b.classList.toggle('cmin',full);$('cmode').title=full?'Expand chat history':'Shrink to card';if(ren)layout();const m=$('msgs');setTimeout(()=>{m.scrollTop=m.scrollHeight},50)};
 new MutationObserver(()=>{const m=$('msgs');m.querySelectorAll('.lastshow').forEach(e=>e.classList.remove('lastshow'));const k=[...m.children];const t=k.find(e=>e.id==='ty');const pick=t||[...k].reverse().find(e=>e.classList.contains('a')||e.classList.contains('giftcard')||e.classList.contains('welcome'))||k[k.length-1];if(pick)pick.classList.add('lastshow')}).observe($('msgs'),{childList:true});
 $('say').onclick=()=>{hideSay();const b=document.body;b.classList.remove('chathid','cmin');b.classList.add('cfull');$('cmode').title='Shrink to card';if(ren)layout();setTimeout(()=>{const m=$('msgs');m.scrollTop=m.scrollHeight},60)};
 $('gup').onclick=()=>{gtarget=Math.max(0,Math.round(gtarget)-1)};$('gdn').onclick=()=>{gtarget=Math.min(gMax(),Math.round(gtarget)+1)};
@@ -724,13 +724,14 @@ $('histb').onclick=()=>$('side').classList.toggle('off');$('end').onclick=endCha
  $('exp').onclick=()=>{const s=cur();if(!s)return toast('Open a chat first');const t=s.messages.map(m=>(m.role==='user'?'You: ':m.role==='assistant'?'Santa: ':'· ')+m.content).join('\n\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download=s.title.replace(/\W+/g,'_')+'.txt';a.click()};
  $('skip').onclick=()=>S.skip=true;
  $('hide').onclick=()=>$('side').classList.add('off');
+ addEventListener('popstate',e=>{const id=e.state?e.state.id:null;if(id&&S.sessions.some(x=>x.id===id))open(id,true);else newChat(true)});
  addEventListener('resize',layout);
  const c=$('c');
  c.addEventListener('wheel',e=>{if(gMax()<=0)return;e.preventDefault();const n=performance.now();if(n-gwheelT<140)return;gwheelT=n;gtarget=Math.max(0,Math.min(gMax(),Math.round(gtarget)+(e.deltaY>0?1:-1)))},{passive:false});
  c.onmousemove=e=>{par.x=e.clientX/innerWidth*2-1;par.y=-(e.clientY/innerHeight*2-1);if(S.anim)return;const o=pick(e.clientX,e.clientY),hp=!o&&hitPaper(e.clientX,e.clientY);hov=o;c.style.cursor=o?'pointer':hp?'text':'default';const t=$('tip');if(o){t.textContent=o.userData.title;t.style.display='block';t.style.left=Math.min(innerWidth-230,e.clientX+14)+'px';t.style.top=e.clientY-38+'px'}else t.style.display='none'};
  c.onclick=e=>{if(S.anim){S.skip=true;return}const o=pick(e.clientX,e.clientY);if(o){open(o.userData.id);document.body.classList.remove('chathid');if(ren)layout();const m=$('msgs');setTimeout(()=>{m.scrollTop=m.scrollHeight},60)}else if(hitPaper(e.clientX,e.clientY)){const s=cur();if(s&&!s.live)return;inp.focus({preventScroll:true});paperDirty=1}};
 }
-addEventListener('load',()=>{buildScene();wire();wireFiles();load();render();loop();$('beginb').onclick=()=>{$('welcome').classList.add('out');SND.start();startOnboarding()}});
+addEventListener('load',()=>{history.replaceState({id:null},'');buildScene();wire();wireFiles();load();render();loop();$('beginb').onclick=()=>{$('welcome').classList.add('out');SND.start();startOnboarding()}});
 SND.init();
 </script>
 </body>
