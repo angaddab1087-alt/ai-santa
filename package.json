@@ -1,0 +1,1 @@
+{ "name": "ai-santa", "version": "1.0.0", "description": "AI Santa wish agent: chat, files, vision and image generation (NVIDIA NIM)", "main": "server.js", "scripts": { "start": "node server.js" }, "engines": { "node": ">=18" }, "license": "MIT" }
