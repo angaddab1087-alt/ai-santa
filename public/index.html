@@ -222,6 +222,18 @@ body.drag::after{content:"Drop files to attach";position:fixed;inset:10px;z-inde
 #welcome button:hover{transform:translateY(-2px) scale(1.03)}
 @keyframes wcin{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 .fl u{font:700 9px Inter,sans-serif;text-decoration:none;padding:2px 4px;border-radius:4px;background:rgba(255,255,255,.12);margin-right:4px}
+/* ---- white pixel-art bubbles (Santa thinking / speaking) ---- */
+#think,#say{background:#fff!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border:0!important;border-radius:0!important;margin-top:0;color:#111;font-weight:600;
+ box-shadow:0 -4px 0 0 #111,0 4px 0 0 #111,-4px 0 0 0 #111,4px 0 0 0 #111,8px 8px 0 0 rgba(0,0,0,.28)!important}
+#say{padding:12px 16px 12px;line-height:1.45}
+#say small{color:#555}
+#think{padding:14px 22px}
+#think i{width:9px;height:9px;border-radius:0;background:#111;margin:0 4px;opacity:.18;transform:none}
+#think i.on{opacity:1}
+#think::before,#say::before{content:"";position:absolute;left:var(--tx,20px);top:100%;width:20px;height:16px;background:#111;z-index:-1;
+ clip-path:polygon(0 0,20px 0,20px 4px,16px 4px,16px 8px,12px 8px,12px 12px,8px 12px,8px 16px,0 16px)}
+#think::after,#say::after{content:"";position:absolute;left:calc(var(--tx,20px) + 4px);top:calc(100% - 4px);width:12px;height:16px;background:#fff;border:0;border-radius:0;box-shadow:none;bottom:auto;
+ clip-path:polygon(0 0,12px 0,12px 8px,8px 8px,8px 12px,4px 12px,4px 16px,0 16px)}
 </style>
 </head>
 <body class="cv cmin">
@@ -491,6 +503,13 @@ function layout(){
  else cam.setViewOffset(W,H,0,H*.2,W,H);
  cam.updateProjectionMatrix()}
 
+/* keep a floating bubble fully on screen: below the top toolbar, inside the side edges, tail pointing at Santa's head */
+function placeBubble(el,px,py){const w=el.offsetWidth,hh=el.offsetHeight,m=12,TAIL=24,MINTOP=78;
+ const x=Math.max(w/2+m,Math.min(innerWidth-w/2-m,px));let bottom=py-TAIL;if(bottom-hh<MINTOP)bottom=MINTOP+hh;
+ bottom=Math.min(bottom,innerHeight-TAIL-12);
+ el.style.left=x+'px';el.style.top=bottom+'px';
+ el.style.setProperty('--tx',Math.max(12,Math.min(w-36,px-(x-w/2)-10))+'px')}
+
 function loop(){
  requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;U.time.value=t;sky.material.uniforms.t.value=t;
  const dp=CAMP.clone();dp.x+=par.x*.25;dp.y+=par.y*.12;cam.position.lerp(dp,1-Math.exp(-5*dt));cam.lookAt(look);
@@ -500,8 +519,8 @@ const sa=S.santa;let mv=false;
   const q={x:sa.x,z:sa.z};collide(q,.45);sa.x=q.x;sa.z=q.z}
  root.position.set(sa.x,mv?Math.abs(Math.sin(t*10))*.07:0,sa.z);
  const wy=mv?sa.face:-Math.PI;let da=wy-sa.yaw;da=Math.atan2(Math.sin(da),Math.cos(da));sa.yaw+=da*Math.min(1,dt*7);root.rotation.y=sa.yaw;root.visible=sa.x>-10.2&&!!holder;
- const sy=$('say');if(sayOn&&root.visible){_v.set(sa.x,4.35,sa.z).project(cam);const hw=Math.min(170,innerWidth*.45);sy.style.display='block';sy.style.left=Math.max(hw+8,Math.min(innerWidth-hw-8,(_v.x*.5+.5)*innerWidth))+'px';sy.style.top=Math.max(120,(-_v.y*.5+.5)*innerHeight)+'px'}else sy.style.display='none';
- const th=$('think');if(sa.thinking&&root.visible){_v.set(sa.x,4.35,sa.z).project(cam);th.style.display='block';th.style.left=(_v.x*.5+.5)*innerWidth+'px';th.style.top=(-_v.y*.5+.5)*innerHeight+'px'}else th.style.display='none';
+ const sy=$('say');if(sayOn&&root.visible){_v.set(sa.x,4.35,sa.z).project(cam);sy.style.display='block';placeBubble(sy,(_v.x*.5+.5)*innerWidth,(-_v.y*.5+.5)*innerHeight)}else sy.style.display='none';
+ const th=$('think');if(sa.thinking&&root.visible){_v.set(sa.x,4.35,sa.z).project(cam);th.style.display='block';placeBubble(th,(_v.x*.5+.5)*innerWidth,(-_v.y*.5+.5)*innerHeight)}else th.style.display='none';
  if(holder&&sh.head){const m=sa.mode;
   if(m==='shake')sh.head.rotateY(Math.sin(t*14)*.4);else if(m==='nod')sh.head.rotateX(Math.sin(t*5)*.1);else if(m==='talk')sh.head.rotateX(Math.sin(t*9)*.07);
   else if(!mv)sh.head.rotateY(-par.x*.3);
@@ -683,6 +702,7 @@ function wireFiles(){
 
 /* ============ EVENTS ============ */
 function pick(x,y){ptr.x=x/innerWidth*2-1;ptr.y=-y/innerHeight*2+1;ray.setFromCamera(ptr,cam);const h=ray.intersectObjects(GL().filter(g=>g.visible),true);if(!h.length)return null;let o=h[0].object;while(o.parent&&!o.userData.id)o=o.parent;return o.userData.id?o:null}
+function hitPaper(x,y){if(!letter||!letter.visible||letter.parent!==padG)return false;ptr.x=x/innerWidth*2-1;ptr.y=-y/innerHeight*2+1;ray.setFromCamera(ptr,cam);return ray.intersectObject(letter,false).length>0}
 function wire(){
  const inp=$('inp');
  inp.oninput=()=>{S.typing=1;paperTxt=inp.value;paperDirty=1;inp.style.height='auto';inp.style.height=Math.min(130,inp.scrollHeight)+'px'};
@@ -707,8 +727,8 @@ $('histb').onclick=()=>$('side').classList.toggle('off');$('end').onclick=endCha
  addEventListener('resize',layout);
  const c=$('c');
  c.addEventListener('wheel',e=>{if(gMax()<=0)return;e.preventDefault();const n=performance.now();if(n-gwheelT<140)return;gwheelT=n;gtarget=Math.max(0,Math.min(gMax(),Math.round(gtarget)+(e.deltaY>0?1:-1)))},{passive:false});
- c.onmousemove=e=>{par.x=e.clientX/innerWidth*2-1;par.y=-(e.clientY/innerHeight*2-1);if(S.anim)return;const o=pick(e.clientX,e.clientY);hov=o;c.style.cursor=o?'pointer':'default';const t=$('tip');if(o){t.textContent=o.userData.title;t.style.display='block';t.style.left=Math.min(innerWidth-230,e.clientX+14)+'px';t.style.top=e.clientY-38+'px'}else t.style.display='none'};
- c.onclick=e=>{if(S.anim){S.skip=true;return}const o=pick(e.clientX,e.clientY);if(o){open(o.userData.id);document.body.classList.remove('chathid');if(ren)layout();const m=$('msgs');setTimeout(()=>{m.scrollTop=m.scrollHeight},60)}};
+ c.onmousemove=e=>{par.x=e.clientX/innerWidth*2-1;par.y=-(e.clientY/innerHeight*2-1);if(S.anim)return;const o=pick(e.clientX,e.clientY),hp=!o&&hitPaper(e.clientX,e.clientY);hov=o;c.style.cursor=o?'pointer':hp?'text':'default';const t=$('tip');if(o){t.textContent=o.userData.title;t.style.display='block';t.style.left=Math.min(innerWidth-230,e.clientX+14)+'px';t.style.top=e.clientY-38+'px'}else t.style.display='none'};
+ c.onclick=e=>{if(S.anim){S.skip=true;return}const o=pick(e.clientX,e.clientY);if(o){open(o.userData.id);document.body.classList.remove('chathid');if(ren)layout();const m=$('msgs');setTimeout(()=>{m.scrollTop=m.scrollHeight},60)}else if(hitPaper(e.clientX,e.clientY)){const s=cur();if(s&&!s.live)return;inp.focus({preventScroll:true});paperDirty=1}};
 }
 addEventListener('load',()=>{buildScene();wire();wireFiles();load();render();loop();$('beginb').onclick=()=>{$('welcome').classList.add('out');SND.start();startOnboarding()}});
 SND.init();
